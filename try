@@ -1,0 +1,25 @@
+#!/bin/bash
+# Start a program in Windows' look, on any desktop:
+#   ./try THEME PROGRAM [ARGUMENT...]
+# THEME is "classic", FILE.msstyles[;COLOR[;SIZE]], or a Wine prefix whose settings are used.
+# Build first: gtk/build.sh and qt/build.sh.
+set -euo pipefail
+[[ $# -ge 2 ]] || { sed -n '2,5s/^# //p' "$0" >&2; exit 2; }
+out=${OUT:-$(cd -- "$(dirname -- "$0")" && pwd)/build}
+if [[ -f $1/user.reg ]]; then
+    WINEPREFIX=$(cd -- "$1" && pwd)
+    export WINEPREFIX
+    unset WIN4WINE_GTK_THEME WIN4WINE_QT_THEME
+else
+    [[ $1 == classic || -f ${1%%;*} ]] || { printf 'No theme file or Wine prefix: %s\n' "$1" >&2; exit 2; }
+    export WIN4WINE_GTK_THEME=$1 WIN4WINE_QT_THEME=$1
+fi
+shift
+export GTK_PATH=$out/gtk2${GTK_PATH:+:$GTK_PATH} GTK2_RC_FILES=$out/gtk2/gtkrc
+if [[ -e $out/gtk3/libwin4wine-gtk3.so ]]; then
+    export LD_LIBRARY_PATH=$out/gtk3${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} GTK3_THEME_ENGINE=$out/gtk3/libwin4wine-gtk3.so
+    unset GTK_THEME
+fi
+export QT_STYLE_OVERRIDE=win4wine QT_PLUGIN_PATH=$out/qt6:$out/qt5${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}
+unset QT_QPA_PLATFORMTHEME
+exec "$@"
